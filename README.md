@@ -25,6 +25,15 @@ RPC_URL=http://127.0.0.1:8546 npx tsx scripts/e2e.ts
 git -C upstream/Bootloader config submodule.lib/lean-account.url https://github.com/kassandraoftroy/lean-account
 ```
 
+## The wallet page
+
+```bash
+cd packages/nextjs
+NEXT_PUBLIC_LAB_RPC_URL=http://127.0.0.1:8546 npx next dev -p 3210
+```
+
+Open http://localhost:3210/wallet (use `localhost`, not `127.0.0.1`). Buttons: create, fund, send, sign in, re-check the saved sign-in, swap a key, remove or add a module, switch wallet version. Keys are throwaway test keys kept in the browser.
+
 ## What the end-to-end script does
 
 1. Creates a two-key wallet and installs the example account in one transaction.
