@@ -1,83 +1,39 @@
-# 🏗 Scaffold-ETH 2
+# bootloader-lab
 
-<h4 align="center">
-  <a href="https://docs.scaffoldeth.io">Documentation</a> |
-  <a href="https://scaffoldeth.io">Website</a>
-</h4>
+A hands-on test bench for [leekt/Bootloader](https://github.com/leekt/Bootloader): deploy it, use it, and see how it behaves.
 
-🧪 An open-source, up-to-date toolkit for building decentralized applications (dapps) on the Ethereum blockchain. It's designed to make it easier for developers to create and deploy smart contracts and build user interfaces that interact with those contracts.
+Their contracts are pulled in unchanged as a submodule (`upstream/Bootloader`). This repo adds a deploy script, a small client library and an end-to-end script. Built on [Scaffold-ETH 2](https://scaffoldeth.io).
 
-> [!NOTE]
-> 🤖 Scaffold-ETH 2 is AI-ready! It has everything agents need to build on Ethereum. Check `.agents/`, `.claude/`, `.opencode` or `.cursor/` for more info.
+## Run it
 
-⚙️ Built using NextJS, RainbowKit, Foundry, Wagmi, Viem, and Typescript.
-
-- ✅ **Contract Hot Reload**: Your frontend auto-adapts to your smart contract as you edit it.
-- 🪝 **[Custom hooks](https://docs.scaffoldeth.io/hooks/)**: Collection of React hooks wrapper around [wagmi](https://wagmi.sh/) to simplify interactions with smart contracts with typescript autocompletion.
-- 🧱 [**Components**](https://docs.scaffoldeth.io/components/): Collection of common web3 components to quickly build your frontend.
-- 🔥 **Burner Wallet & Local Faucet**: Quickly test your application with a burner wallet and local faucet.
-- 🔐 **Integration with Wallet Providers**: Connect to different wallet providers and interact with the Ethereum network.
-
-![Debug Contracts tab](https://github.com/scaffold-eth/scaffold-eth-2/assets/55535804/b237af0c-5027-4849-a5c1-2e31495cccb1)
-
-## Requirements
-
-Before you begin, you need to install the following tools:
-
-- [Node (>= v22.13.0)](https://nodejs.org/en/download/)
-- Yarn ([v1](https://classic.yarnpkg.com/en/docs/install/) or [v2+](https://yarnpkg.com/getting-started/install))
-- [Git](https://git-scm.com/downloads)
-
-## Quickstart
-
-To get started with Scaffold-ETH 2, follow the steps below:
-
-1. Install dependencies if it was skipped in CLI:
-
-```
-cd my-dapp-example
+```bash
+git submodule update --init --recursive
 yarn install
+(cd upstream/Bootloader && forge build)
+
+# a local mainnet fork (EntryPoint v0.9 and Permit2 are already there)
+anvil --fork-url https://ethereum-rpc.publicnode.com --chain-id 31337 --port 8546
+
+cd packages/nextjs
+RPC_URL=http://127.0.0.1:8546 node scripts/deployBootloader.mjs
+RPC_URL=http://127.0.0.1:8546 npx tsx scripts/e2e.ts
 ```
 
-2. Run a local network in the first terminal:
+`upstream/Bootloader` depends on `ethereum/lean-account`, which is private for now. Point that submodule at the public fork first:
 
-```
-yarn chain
-```
-
-This command starts a local Ethereum network using Foundry. The network runs on your local machine and can be used for testing and development. You can customize the network configuration in `packages/foundry/foundry.toml`.
-
-3. On a second terminal, deploy the test contract:
-
-```
-yarn deploy
+```bash
+git -C upstream/Bootloader config submodule.lib/lean-account.url https://github.com/kassandraoftroy/lean-account
 ```
 
-This command deploys a test smart contract to the local network. The contract is located in `packages/foundry/contracts` and can be modified to suit your needs. The `yarn deploy` command uses the deploy script located in `packages/foundry/script` to deploy the contract to the network. You can also customize the deploy script.
+## What the end-to-end script does
 
-4. On a third terminal, start your NextJS app:
+1. Creates a two-key wallet and installs the example account in one transaction.
+2. Sends ETH through ERC-4337 (the script is its own bundler).
+3. Signs a sign-in message and checks it through ERC-1271.
+4. Removes and re-installs a module, swaps a key, switches implementation and back, and re-checks the old signature each time.
 
-```
-yarn start
-```
+## Files
 
-Visit your app on: `http://localhost:3000`. You can interact with your smart contract using the `Debug Contracts` page. You can tweak the app config in `packages/nextjs/scaffold.config.ts`.
-
-Run smart contract test with `yarn foundry:test`
-
-- Edit your smart contracts in `packages/foundry/contracts`
-- Edit your frontend homepage at `packages/nextjs/app/page.tsx`. For guidance on [routing](https://nextjs.org/docs/app/building-your-application/routing/defining-routes) and configuring [pages/layouts](https://nextjs.org/docs/app/building-your-application/routing/pages-and-layouts) checkout the Next.js documentation.
-- Edit your deployment scripts in `packages/foundry/script`
-
-
-## Documentation
-
-Visit our [docs](https://docs.scaffoldeth.io) to learn how to start building with Scaffold-ETH 2.
-
-To know more about its features, check out our [website](https://scaffoldeth.io).
-
-## Contributing to Scaffold-ETH 2
-
-We welcome contributions to Scaffold-ETH 2!
-
-Please see [CONTRIBUTING.MD](https://github.com/scaffold-eth/scaffold-eth-2/blob/main/CONTRIBUTING.md) for more information and guidelines for contributing to Scaffold-ETH 2.
+- `packages/nextjs/scripts/deployBootloader.mjs` deploys through the standard CREATE2 deployer.
+- `packages/nextjs/lib/bootloader.ts` builds the digests and signatures the contracts expect.
+- `packages/nextjs/scripts/e2e.ts` is the end-to-end run.
