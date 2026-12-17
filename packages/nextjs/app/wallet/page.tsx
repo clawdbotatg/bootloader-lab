@@ -62,6 +62,7 @@ const WalletPage: NextPage = () => {
   const [chainId, setChainId] = useState<number | null>(null);
   const [state, setState] = useState<State | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
   const [log, setLog] = useState<{ at: string; title: string; lines: string[]; bad?: boolean }[]>([]);
 
   useEffect(() => {
@@ -97,6 +98,9 @@ const WalletPage: NextPage = () => {
 
   const refresh = useCallback(async () => {
     if (!ctx || !saved) return;
+    const code = await ctx.c.pub.getCode({ address: ctx.c.addresses.factory });
+    setMissing(!code || code === "0x");
+    if (!code || code === "0x") return;
     const account =
       saved.account ??
       (await predictAddress(
@@ -125,6 +129,9 @@ const WalletPage: NextPage = () => {
 
   const local = chainId === 31337;
   const gas = (r: { gasUsed: bigint }) => `gas ${r.gasUsed.toLocaleString()}`;
+  const mustSucceed = (r: { status: string }, what: string) => {
+    if (r.status !== "success") throw new Error(`${what} reverted on-chain. Nothing changed.`);
+  };
   const times = (t: { label: string; ms: number; bytes: number }[]) =>
     t.map(x => `key ${x.label}: ${x.bytes} bytes, ${x.ms} ms`).join(" · ");
 
@@ -143,6 +150,14 @@ const WalletPage: NextPage = () => {
   if (chainId === -1) return <div className="p-10">No chain at {RPC}. Start the local fork first.</div>;
   if (!addresses || !ctx)
     return <div className="p-10">No deployment for chain {chainId}. Run scripts/deployBootloader.mjs.</div>;
+
+  if (missing)
+    return (
+      <div className="p-10">
+        The contracts are not on this chain (was the fork restarted?). Run{" "}
+        <code>node packages/nextjs/scripts/deployBootloader.mjs</code>, then reload.
+      </div>
+    );
 
   const account = saved.account;
   const deployed = state?.deployed;
@@ -173,6 +188,7 @@ const WalletPage: NextPage = () => {
       fn: async () => {
         await fundRelayer();
         const r = await createAndInstall(ctx.c, ctx.keys);
+        mustSucceed(r.receipt, "Create");
         return [`deployed and installed in one transaction`, gas(r.receipt), times(r.timings)];
       },
     },
@@ -190,11 +206,14 @@ const WalletPage: NextPage = () => {
       label: "Send 0.01 ETH",
       show: !!deployed && state.has4337,
       fn: async () => {
+        if (state?.deployed && state.balance < parseEther("0.02"))
+          throw new Error("The wallet has no ETH. Press “Fund wallet with 1 ETH” first.");
         await fundRelayer();
         const r = await sendCalls(ctx.c, account!, ctx.keys, [
           { target: ctx.relayer.account.address, value: parseEther("0.01"), data: "0x" },
         ]);
-        return [`ERC-4337 UserOp: ${r.receipt.status}`, gas(r.receipt), times(r.timings)];
+        mustSucceed(r.receipt, "The send");
+        return [`sent 0.01 ETH as an ERC-4337 UserOp`, gas(r.receipt), times(r.timings)];
       },
     },
     {
@@ -221,7 +240,7 @@ const WalletPage: NextPage = () => {
         const nextKeys = [ctx.keys[0], ecdsaKey(next.privateKey, addresses.ecdsaVerifier, label)];
         const update = await rotationUpdate(ctx.c, account!, state?.deployed ? state.signers : [], nextKeys);
         const r = await signedUpdate(ctx.c, account!, ctx.keys, [update]);
-        if (r.receipt.status !== "success") throw new Error("rotation reverted");
+        mustSucceed(r.receipt, "The key swap");
         setSaved(s => (s ? { ...s, keys: [s.keys[0], next], nextLabel: s.nextLabel + 1 } : s));
         return [`key ${saved.keys[1].label} replaced by key ${label}`, gas(r.receipt)];
       },
@@ -234,7 +253,8 @@ const WalletPage: NextPage = () => {
         const had = !!state?.deployed && state.has4337;
         const update = had ? removeTransportUpdate(addresses.transport4337) : installTransportUpdate(t.erc4337);
         const r = await signedUpdate(ctx.c, account!, ctx.keys, [update]);
-        return [`4337 module ${had ? "removed" : "installed"}: ${r.receipt.status}`, gas(r.receipt)];
+        mustSucceed(r.receipt, "The module change");
+        return [`4337 module ${had ? "removed" : "installed"}`, gas(r.receipt)];
       },
     },
     {
@@ -244,7 +264,8 @@ const WalletPage: NextPage = () => {
         await fundRelayer();
         const next = onV2 ? addresses.accountV1 : addresses.accountV2;
         const r = await signedUpdate(ctx.c, account!, ctx.keys, [implementationUpdate(next)]);
-        return [`now on ${onV2 ? "V1" : "V2"}: ${r.receipt.status}`, gas(r.receipt)];
+        mustSucceed(r.receipt, "The switch");
+        return [`now on ${onV2 ? "V1" : "V2"}`, gas(r.receipt)];
       },
     },
   ];

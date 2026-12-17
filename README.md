@@ -44,7 +44,7 @@ Open http://localhost:3000/wallet. Use `localhost`, not `127.0.0.1`.
 
 Buttons: create, fund, send, sign in, re-check the saved sign-in, swap a key, remove or add a module, switch wallet version. Each one logs what happened, the gas, and the signature sizes. Keys are throwaway test keys kept in the browser.
 
-Restarting the fork wipes the chain. Deploy again, then press **Start over** on the page.
+Restarting the fork wipes the chain. The page will tell you; deploy again and reload.
 
 ## Without the page
 
