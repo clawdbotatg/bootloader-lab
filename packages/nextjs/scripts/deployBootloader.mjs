@@ -13,6 +13,7 @@ import { privateKeyToAccount } from "viem/accounts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, "../../../upstream/Bootloader/out");
+const ours = resolve(here, "../../../account/out");
 const CREATE2_DEPLOYER = "0x4e59b44847b379578588920cA78FbF26c0B4956C";
 const ANVIL_KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
 
@@ -24,7 +25,7 @@ const chainId = await pub.getChainId();
 const chain = { id: chainId, name: "target", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [rpc] } } };
 const wallet = createWalletClient({ account, chain, transport });
 
-const artifact = (file, name) => JSON.parse(readFileSync(resolve(out, `${file}.sol/${name}.json`), "utf8"));
+const artifact = (file, name, dir = out) => JSON.parse(readFileSync(resolve(dir, `${file}.sol/${name}.json`), "utf8"));
 
 // name in the output -> [source file, contract, salt]
 const plan = {
@@ -35,11 +36,14 @@ const plan = {
   sphincsVerifier: ["Verifiers", "SphincsVerifier", 0],
   transport4337: ["Transport4337", "Transport4337", 0],
   transport1271: ["Transport1271", "Transport1271", 0],
+  // ours: account/ (build it with `forge build` there)
+  instantAccount: ["InstantAccount", "InstantAccount", 0, ours],
+  webauthnVerifier: ["ERC7913WebAuthnVerifier", "ERC7913WebAuthnVerifier", 0, ours],
 };
 
 const addresses = {};
-for (const [key, [file, name, saltN]] of Object.entries(plan)) {
-  const bytecode = artifact(file, name).bytecode.object;
+for (const [key, [file, name, saltN, dir]] of Object.entries(plan)) {
+  const bytecode = artifact(file, name, dir).bytecode.object;
   const salt = pad(toHex(saltN), { size: 32 });
   const address = getContractAddress({ opcode: "CREATE2", from: CREATE2_DEPLOYER, salt, bytecodeHash: keccak256(bytecode) });
   const code = await pub.getCode({ address });
@@ -64,6 +68,7 @@ const abis = {
   account: artifact("AccountModular", "AccountModular").abi,
   transport4337: artifact("Transport4337", "Transport4337").abi,
   transport1271: artifact("Transport1271", "Transport1271").abi,
+  instantAccount: artifact("InstantAccount", "InstantAccount", ours).abi,
 };
 
 const target = resolve(here, "../contracts/bootloaderDeployment.ts");

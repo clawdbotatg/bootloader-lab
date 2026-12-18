@@ -1,0 +1,26 @@
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+cache_path = "cache"
+libs = ["../upstream/Bootloader/lib"]
+allow_paths = ["../upstream/Bootloader"]
+solc = "0.8.28"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+via_ir = true
+bytecode_hash = "none"
+auto_detect_remappings = false
+gas_limit = "18446744073709551615"
+fs_permissions = [{ access = "read", path = "../upstream/Bootloader/out" }, { access = "read", path = "./out" }]
+remappings = [
+  "bootloader/=../upstream/Bootloader/src/",
+  "@openzeppelin/contracts/=../upstream/Bootloader/lib/lean-account/lib/openzeppelin-contracts/contracts/",
+  "forge-std/=../upstream/Bootloader/lib/lean-account/lib/forge-std/src/",
+  "lean-sphincs/=../upstream/Bootloader/lib/lean-account/lib/lean-sphincs/evm/src/",
+]
+
+[fmt]
+line_length = 120

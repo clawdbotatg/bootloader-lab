@@ -196,7 +196,7 @@ export async function createAndInstall(
   const hash = await c.relayer.writeContract({
     address: c.addresses.factory,
     abi: abis.factory,
-    functionName: "createAccount",
+    functionName: "createAndMigrateWithSig",
     args: [initial, nonce, [migrate], signature],
     chain: c.relayer.chain,
     account: c.relayer.account!,
