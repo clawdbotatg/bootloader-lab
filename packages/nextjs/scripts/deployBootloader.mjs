@@ -3,6 +3,8 @@
 //
 //   node scripts/deployBootloader.mjs            (local anvil, first anvil key)
 //   RPC_URL=... PRIVATE_KEY=... node scripts/deployBootloader.mjs
+//   ONLY=factory,instantAccount,webauthnVerifier ...   just these (what the Instant Wallet needs)
+//   DRY=1 ...                                           print the addresses, send nothing
 //
 // Build the contracts first: (cd upstream/Bootloader && forge build)
 import { readFileSync, writeFileSync } from "node:fs";
@@ -41,13 +43,17 @@ const plan = {
   webauthnVerifier: ["ERC7913WebAuthnVerifier", "ERC7913WebAuthnVerifier", 0, ours],
 };
 
+const only = process.env.ONLY?.split(",");
 const addresses = {};
 for (const [key, [file, name, saltN, dir]] of Object.entries(plan)) {
+  if (only && !only.includes(key)) continue;
   const bytecode = artifact(file, name, dir).bytecode.object;
   const salt = pad(toHex(saltN), { size: 32 });
   const address = getContractAddress({ opcode: "CREATE2", from: CREATE2_DEPLOYER, salt, bytecodeHash: keccak256(bytecode) });
   const code = await pub.getCode({ address });
-  if (!code || code === "0x") {
+  if ((!code || code === "0x") && process.env.DRY) {
+    console.log(`missing  ${key.padEnd(16)} ${address}`);
+  } else if (!code || code === "0x") {
     const hash = await wallet.sendTransaction({ to: CREATE2_DEPLOYER, data: concatHex([salt, bytecode]), gas: 12_000_000n });
     const receipt = await pub.waitForTransactionReceipt({ hash });
     if (receipt.status !== "success") throw new Error(`deploy failed: ${key}`);
@@ -58,6 +64,7 @@ for (const [key, [file, name, saltN, dir]] of Object.entries(plan)) {
   addresses[key] = address;
 }
 
+if (process.env.DRY) process.exit(0);
 const factoryAbi = artifact("BootloaderFactory", "BootloaderFactory").abi;
 addresses.bootloader = await pub.readContract({ address: addresses.factory, abi: factoryAbi, functionName: "bootloader" });
 console.log(`         ${"bootloader".padEnd(16)} ${addresses.bootloader}`);
@@ -70,6 +77,7 @@ const abis = {
   transport1271: artifact("Transport1271", "Transport1271").abi,
   instantAccount: artifact("InstantAccount", "InstantAccount", ours).abi,
 };
+if (only) process.exit(0); // a partial deploy doesn't rewrite the app's address file
 
 const target = resolve(here, "../contracts/bootloaderDeployment.ts");
 let all = {};
